@@ -107,11 +107,17 @@ Dua hal yang perlu dipahami lebih dulu:
    → pilih **Flutter App** → pastikan Codemagic mendeteksi `codemagic.yaml` di root.
 3. **Tanpa akun Apple:** pilih workflow `ios-build` → **Start new build**.
    Setelah selesai, unduh `.xcarchive` dari tab *Artifacts*.
-4. **Dengan akun Apple:** di pengaturan tim (**Settings → Integrations**) hubungkan
-   - **Apple Developer Portal** (akun Apple Developer Anda), dan
-   - **App Store Connect** (API key dari <https://appstoreconnect.apple.com/access/integrations/api>).
-   Lalu jalankan workflow `ios-testflight`. Codemagic menandatangani aplikasi untuk
-   bundle id `id.nusamed.rsione` dan mengunggahnya ke TestFlight.
+4. **Dengan akun Apple Developer Program (US$99/tahun, lihat bagian 4b):**
+   1. Buat **App Store Connect API key** di
+      <https://appstoreconnect.apple.com/access/integrations/api> (akses *App Manager*).
+      Catat Issuer ID & Key ID, lalu unduh file `.p8` — **hanya bisa diunduh sekali**.
+   2. Buat **app record** untuk aplikasi ini di App Store Connect.
+   3. Di Codemagic: **Team settings → Integrations → Developer Portal → Manage keys**,
+      tambahkan key tadi dan beri nama **`RSLOne App Store Connect`**. Nama ini harus
+      persis sama dengan `integrations.app_store_connect` di `codemagic.yaml`
+      (ubah salah satunya bila Anda memakai nama lain).
+   4. Jalankan workflow `ios-testflight`. Codemagic menandatangani aplikasi untuk
+      bundle id `id.nusamed.rsione` dan mengunggahnya ke TestFlight.
 5. Di iPhone: pasang aplikasi **TestFlight** dari App Store, buka undangan build,
    lalu pasang.
 

@@ -7,15 +7,19 @@
 #                         bisa dipasang di iPhone; berguna untuk membuktikan
 #                         proyek berhasil dikompilasi di iOS.
 #   2. ios-testflight  -> .ipa bertanda tangan + unggah ke TestFlight.
-#                         Butuh (di Codemagic > Tim > Integrations):
-#                           - Apple Developer Portal integration (login akun Apple)
-#                           - App Store Connect API key integration
-#                         dan Apple Developer Program aktif (US$99/tahun).
+#                         Butuh Apple Developer Program aktif (US$99/tahun) dan,
+#                         di Codemagic > Team settings > Integrations > Developer
+#                         Portal, sebuah App Store Connect API key yang diberi nama
+#                         PERSIS "RSLOne App Store Connect" (nama itu dirujuk oleh
+#                         blok `integrations:` pada workflow tersebut).
 #
 # Cara pakai: push repo ke GitHub/GitLab/Bitbucket -> codemagic.io -> Add application
 # -> pilih repo -> tab Workflows akan membaca file ini -> Start new build.
 #
-# Referensi: https://docs.codemagic.io/yaml-basic-configuration/yaml-getting-started/
+# Referensi:
+#   https://docs.codemagic.io/yaml-basic-configuration/yaml-getting-started/
+#   https://docs.codemagic.io/yaml-code-signing/signing-ios/
+#   https://docs.codemagic.io/yaml-publishing/app-store-connect/
 
 workflows:
 
@@ -64,6 +68,12 @@ workflows:
     name: iOS IPA + TestFlight (perlu akun Apple)
     instance_type: mac_mini_m2
     max_build_duration: 90
+    # Wajib untuk `auth: integration` di bagian publishing. Nilai ini harus sama
+    # persis dengan nama integrasi App Store Connect yang Anda buat di
+    # Codemagic > Team settings > Integrations > Developer Portal > Manage keys.
+    # Bila nama Anda berbeda, ubah baris ini (atau beri nama integrasi seperti ini).
+    integrations:
+      app_store_connect: RSLOne App Store Connect
     environment:
       flutter: stable
       xcode: latest
