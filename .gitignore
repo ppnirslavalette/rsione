@@ -49,3 +49,6 @@ app.*.map.json
 
 # Tooling internal (hook keamanan ZCode) — tidak untuk repo
 .mimosa/
+
+# Workflow dikelola via GitHub UI (token push tidak punya scope workflow)
+.github/workflows/ios-build.yml
