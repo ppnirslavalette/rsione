@@ -52,3 +52,4 @@ app.*.map.json
 
 # Workflow dikelola via GitHub UI (token push tidak punya scope workflow)
 .github/workflows/ios-build.yml
+push_log.txt
