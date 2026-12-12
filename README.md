@@ -21,10 +21,12 @@ Backend: `https://api.nusamed.co.id/rest`.
 
 ## Platform
 
-- **Android** & **iOS** (Flutter lintas platform), target iOS 15+
+- **Android** & **iOS** (Flutter lintas platform), target iOS **15.5+**
+  (minimum yang dituntut ML Kit)
 - Build iOS **tanpa MacBook**: lihat [README_IOS.md](README_IOS.md) —
-  `codemagic.yaml` (Codemagic) & `.github/workflows/ios-build.yml` (GitHub Actions)
-  sudah tersedia dan menghasilkan `.ipa` di runner macOS cloud.
+  `codemagic.yaml` (Codemagic) menjalankan build di runner macOS cloud.
+  Tanpa akun Apple hasilnya `.xcarchive` **tanpa signing** (bukan `.ipa`, belum bisa
+  dipasang di iPhone). Untuk `.ipa` + TestFlight perlu Apple Developer Program.
 
 ## Jalankan (pengembangan — Windows/Linux/macOS)
 

@@ -1,16 +1,16 @@
 # CocoaPods Podfile untuk RSL One (iOS).
 #
-# CATATAN SPM vs CocoaPods:
-# Proyek ini di-generate dengan Swift Package Manager (package lokal
-# FlutterGeneratedPluginSwiftPackage). Untuk plugin native pihak ketiga
-# (google_mlkit_face_detection, tflite_flutter, geolocator, camera,
-# flutter_secure_storage) jalur CocoaPods masih yang paling stabil di CI.
-# File ini otomatis dipakai Flutter (flutter build ipa) apabila plugin
-# mendukung CocoaPods dan Xcode menautkannya. Flutter 3.24+ memilih SPM
-# secara default; set `flutter config --no-enable-swift-package-manager`
-# di CI bila CocoaPods dipakai (lihat workflow).
+# Mengapa CocoaPods, bukan Swift Package Manager:
+# Plugin ML yang dipakai aplikasi ini (tflite_flutter, google_mlkit_face_detection,
+# google_mlkit_commons) hanya mendukung CocoaPods. Di CI, SPM Flutter dimatikan
+# (`flutter config --no-enable-swift-package-manager`, lihat codemagic.yaml)
+# sehingga seluruh plugin lewat satu jalur. Aman karena tidak ada plugin
+# yang hanya mendukung SPM (terverifikasi dari podspec tiap plugin).
+#
+# Minimum iOS 15.5 dan pengecualian armv7 adalah persyaratan resmi ML Kit:
+# https://github.com/flutter-ml/google_ml_kit_flutter (README bagian iOS).
 
-platform :ios, '15.0'
+platform :ios, '15.5'
 
 # CocoaPods analytics sends network stats synchronously affecting flutter build latency.
 ENV['COCOAPODS_DISABLE_STATS'] = 'true'
@@ -48,12 +48,24 @@ target 'Runner' do
   end
 end
 
+# Target minimum yang dituntut ML Kit. Boleh dinaikkan, tidak boleh diturunkan.
+$iOSVersion = '15.5'
+
 post_install do |installer|
+  # ML Kit tidak mendukung arsitektur 32-bit (i386, armv7).
+  installer.pods_project.build_configurations.each do |config|
+    config.build_settings['EXCLUDED_ARCHS[sdk=*]'] = 'armv7'
+    config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = $iOSVersion
+  end
+
   installer.pods_project.targets.each do |target|
     flutter_additional_ios_build_settings(target)
-    # Ekstensi minimum yang dibutuhkan plugin kami (semua >= iOS 15).
+
     target.build_configurations.each do |config|
-      config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '15.0'
+      current = config.build_settings['IPHONEOS_DEPLOYMENT_TARGET']
+      if current.nil? || Gem::Version.new($iOSVersion) > Gem::Version.new(current.to_s)
+        config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = $iOSVersion
+      end
     end
   end
 end
