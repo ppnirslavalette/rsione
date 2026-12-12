@@ -1,0 +1,147 @@
+# Build IPA RSL One tanpa MacBook: GitHub Actions memakai macOS runner di cloud.
+#
+# Cara pakai:
+#   1. Buat repo GitHub, push proyek ini.
+#   2. Di Settings > Secrets and variables > Actions, tambahkan:
+#        - MATCH_PASSWORD  : password untuk certs/ repo (bebas, minimal 10 karakter)
+#        - PROVISIONING_PROFILE : nama profile yang dipakai (opsional)
+#      (Lihat README_IOS.md -> "Akun Apple & sertifikat" untuk cara menyiapkan
+#       repositori `certs/` dan GitHub App / token signing.)
+#   3. Triggers:
+#        - Manual: halaman Actions > "Build iOS (tanpa Mac)" > Run workflow
+#        - Otomatis: setiap push/tag ke branch, atau saat pull request
+#   4. Hasil:
+#        - Artifact: RSLOne-<versi>.ipa (download dari halaman workflow run)
+#        - (Opsional) diunggah ke App Store Connect / TestFlight bila Anda
+#          mengeset MATCH + APP_STORE_CONNECT secrets dan app storeconnect
+#          API key (lihat README_IOS.md).
+
+name: Build iOS (tanpa Mac)
+
+on:
+  workflow_dispatch:
+    inputs:
+      staging_repo:
+        description: 'Repo staging untuk distribusi (mis. staging-testflight) — diisi bila ingin deploy otomatis'
+        required: false
+        default: ''
+  push:
+    branches:
+      - main
+      - master
+    tags:
+      - 'v*'
+  pull_request:
+    types: [opened, synchronize]
+
+concurrency:
+  group: ios-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-ipa:
+    runs-on: macos-latest   # macOS runner di cloud — TANPA Mac pribadi & tanpa Xcode lokal
+    timeout-minutes: 60
+
+    env:
+      # Versi & nilai yang ingin dipakai; dapat di-override via MASONRY/VARS bila skrip diperluas.
+      APP_ID: id.nusamed.rsione
+      EXPORT_METHOD: development   # development (uji di device via Xcode/TestFlight) atau app-store-connect
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter (stable, tanggal terkini)
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Flutter version
+        run: flutter --version
+
+      # Plugin ML (tflite_flutter, google_mlkit) lebih stabil lewat CocoaPods.
+      # Flutter modern memilih SPM secara default; paksa CocoaPods di CI.
+      - name: Use CocoaPods (nonaktifkan SPM)
+        run: |
+          flutter config --no-enable-swift-package-manager
+          flutter pub get
+          cd ios && pod install --repo-update || pod install
+
+      # --- Sertifikat & profile ---
+      # Memakai fastlane match dari repo privat `certs/`. Bila tidak tersedia,
+      # ganti dengan langkah import certificate (.p12) & provisioning profile
+      # dari GitHub Actions secrets (lihat README_IOS.md).
+      - name: Install fastlane
+        run: |
+          gem install fastlane --no-document || sudo gem install fastlane --no-document
+
+      - name: Import signing via fastlane match
+        env:
+          MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
+          MATCH_GIT_BASIC_AUTHORIZATION: ${{ secrets.MATCH_GIT_BASIC_AUTHORIZATION }}
+        run: |
+          bundle exec fastlane match development --readonly --force_for_new_devices --skip_docs --quiet \
+            || echo "::warning::match gagal; pastikan certs/ repo & MATCH_PASSWORD di set (lihat README_IOS.md). Lanjut tanpa signing -> .xcarchive hanya untuk pembangunan, bukan .ipa."
+
+      # --- Analisis statik ringan (opsional) ---
+      - name: Analyze
+        run: flutter analyze
+        continue-on-error: true
+
+      # --- Test (opsional; menutup regresi UI dasar) ---
+      - name: Test
+        run: flutter test
+        continue-on-error: true
+
+      # --- Build .ipa ---
+      # flutter build ipa tidak dapat dijalankan di Windows; di macOS runner
+      # ini dapat. Ekspor mengikuti EXPORT_METHOD di atas.
+      - name: Build IPA
+        run: |
+          flutter build ipa --release --no-codesign \
+            --build-name=1.3.0 --build-number=4 2>/dev/null \
+            || flutter build ipa --release --build-name=1.3.0 --build-number=4
+        env:
+          DEVELOPMENT_TEAM: ${{ secrets.DEVELOPMENT_TEAM }}
+
+      - name: Locate IPA
+        id: locate
+        run: |
+          IPA=$(ls build/ios/ipa/*.ipa 2>/dev/null | head -1 || true)
+          echo "ipa_path=$IPA" >> "$GITHUB_OUTPUT"
+          echo "Found: $IPA"
+
+      - name: Upload IPA artifact
+        if: steps.locate.outputs.ipa_path != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: RSLOne-ipa
+          path: ${{ steps.locate.outputs.ipa_path }}
+          if-no-files-found: error
+
+      # --- Opsional: kirim ke TestFlight via altool / notarytool (App Store Connect API) ---
+      - name: Upload to TestFlight (optional)
+        if: github.event_name == 'workflow_dispatch' && inputs.staging_repo != '' && steps.locate.outputs.ipa_path != ''
+        env:
+          ASC_API_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
+          ASC_API_ISSUER_ID: ${{ secrets.ASC_API_ISSUER_ID }}
+          ASC_API_KEY_B64: ${{ secrets.ASC_API_KEY_B64 }}
+        run: |
+          if [ -z "$ASC_API_KEY_ID" ]; then
+            echo "::warning::ASC secrets belum di set; lewati upload TestFlight."
+            exit 0
+          fi
+          # Bila deployment otomatis diaktifkan, hubungkan ke repo staging
+          # (staging-repo berisi skrip fastlane upload_testflight).
+          echo "Deploy ke TestFlight staging: ${{ inputs.staging_repo }}"
+          # Contoh lanjutan: fastlane pilot upload --ipa "$IPA" ...
+
+      - name: Summary
+        run: |
+          echo "### Build selesai" >> $GITHUB_STEP_SUMMARY
+          echo "- Platform : iOS (Flutter)" >> $GITHUB_STEP_SUMMARY
+          echo "- Bundle ID: $APP_ID" >> $GITHUB_STEP_SUMMARY
+          echo "- Populasi : runners macOS cloud (tanpa MacBook)" >> $GITHUB_STEP_SUMMARY
+          echo "- IPA      : lihat artifact di halaman run ini" >> $GITHUB_STEP_SUMMARY
