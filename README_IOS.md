@@ -5,8 +5,10 @@ Aplikasi Flutter lintas platform (iOS & Android) yang dibangun ulang dari aplika
 
 > **Status:** logika & UI aplikasi selesai dan lulus `flutter analyze` + `flutter test`
 > (7/7). Kompilasi iOS **tidak perlu MacBook**: build berjalan di macOS cloud
-> (Codemagic). Yang belum selesai adalah *run* build pertama di Codemagic —
-> lihat bagian 4.
+> (Codemagic). **Build iOS pertama berhasil pada 13 Des 2026** — 5 menit 12 detik,
+> commit `fe204c6`, artifact `rsione_1_artifacts.zip` (73 MB) berisi `Runner.xcarchive`.
+> Yang belum ada: `.ipa` yang bisa dipasang di iPhone — itu butuh Apple Developer
+> Program (lihat bagian 4b).
 
 ---
 
@@ -102,11 +104,26 @@ Dua hal yang perlu dipahami lebih dulu:
 
 ### Jalur utama — Codemagic
 
-1. Login di <https://codemagic.io> (bisa dengan akun GitHub).
-2. **Add your first app** / **Add application** → pilih repo `ppnirslavalette/rsione`
-   → pilih **Flutter App** → pastikan Codemagic mendeteksi `codemagic.yaml` di root.
-3. **Tanpa akun Apple:** pilih workflow `ios-build` → **Start new build**.
-   Setelah selesai, unduh `.xcarchive` dari tab *Artifacts*.
+Langkah berikut adalah nama tombol yang benar-benar muncul di wizard (dicatat saat
+aplikasi pertama kali ditambahkan, 13 Des 2026):
+
+1. Login di <https://codemagic.io/apps>.
+2. **Add application** → *Select team*: **Personal account** → **Next: Connect repository**.
+3. *Connect repository* → pilih **HTTPS/SSH** → **Next: Add repository**.
+4. *Clone repository from URL* → *Repository access*: **Public repository**
+   (repo ini publik, jadi tidak perlu username/token) → *Repository URL*:
+   `https://github.com/ppnirslavalette/rsione.git`.
+5. *Select project type*: **Flutter** → **Finish: Add application**.
+   Codemagic membaca `codemagic.yaml` di akar repo (tab *codemagic.yaml* pada halaman aplikasi).
+6. **Start your first build** / **Start new build** → popup *Specify build configuration*:
+   *Build branch* = `main`, *Select file workflow* = **iOS Archive (tanpa signing)**
+   → **Start new build**.
+7. Setelah selesai, unduh `.xcarchive` dari bagian *Artifacts* di halaman build.
+
+> Dengan jalur HTTPS/SSH, build dijalankan **manual**. Build otomatis setiap push
+> membutuhkan penyedia **GitHub** (aplikasi "Codemagic CI/CD"), dan GitHub akan meminta
+> verifikasi identitas lewat email saat memasangnya — pilih *Only select repositories*
+> agar aksesnya terbatas ke repo ini saja.
 4. **Dengan akun Apple Developer Program (US$99/tahun, lihat bagian 4b):**
    1. Buat **App Store Connect API key** di
       <https://appstoreconnect.apple.com/access/integrations/api> (akses *App Manager*).
@@ -191,6 +208,10 @@ Pengaturan build:
 3. **Validasi radius server** sepenuhnya bergantung pada respons backend; koordinat
    dikirim apa adanya dan server yang memutuskan.
 4. **Skema API belum teruji end-to-end** tanpa akun uji resmi.
-5. **Build iOS belum pernah dijalankan.** Konfigurasi CI ditulis berdasarkan source
-   Flutter SDK 3.50.2 dan podspec/README resmi plugin, tetapi run pertama di runner
-   macOS adalah uji sebenarnya — wajar bila perlu satu-dua perbaikan.
+5. **Ikon aplikasi dan layar pembuka masih bawaan Flutter.** Build pertama memberi
+   peringatan: *App icon is set to the default placeholder icon* dan *Launch image is
+   set to the default placeholder launch image*. Ganti keduanya sebelum aplikasi
+   dipakai orang lain.
+6. **Yang belum teruji.** Workflow `ios-testflight` belum pernah dijalankan (butuh
+   akun Apple). Pada workflow `ios-build`, langkah analisis/unit test sengaja tidak
+   memblokir build, jadi build yang berhasil tidak membuktikan tes lulus di CI.
